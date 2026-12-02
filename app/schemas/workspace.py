@@ -1,11 +1,17 @@
 from datetime import datetime
 from typing import Literal
-from pydantic import Field, model_validator
+from pydantic import Field, PositiveInt
 
-from app.core.constants import NAME_MAX_LENGTH, NAME_MIN_LENGTH
-from app.core.messages import FIELD_CANNOT_BE_NULL
-from app.models.enums import WorkspaceRole
-from app.schemas.base import BaseSchema
+from app.core.constants import (
+    COLOR_MAX_LENGTH,
+    DEFAULT_LABEL_COLOR,
+    LABEL_COLOR_PATTERN,
+    LABEL_NAME_MAX_LENGTH,
+    NAME_MAX_LENGTH,
+    NAME_MIN_LENGTH,
+)
+from app.models.enums import ProjectStatus, WorkspaceRole
+from app.schemas.base import BaseSchema, BaseUpdateSchema
 
 AssignableWorkspaceRole = Literal[WorkspaceRole.EDITOR, WorkspaceRole.VIEWER]
 
@@ -22,20 +28,14 @@ class WorkspaceCreate(WorkspaceBase):
     pass
 
 
-class WorkspaceUpdate(BaseSchema):
+class WorkspaceUpdate(BaseUpdateSchema):
+    non_nullable_fields = ("name",)
+
     name: str | None = Field(
         default=None,
         min_length=NAME_MIN_LENGTH,
         max_length=NAME_MAX_LENGTH,
     )
-
-    @model_validator(mode="before")
-    @classmethod
-    def reject_null_for_non_nullable_fields(cls, data: object) -> object:
-        if isinstance(data, dict):
-            if "name" in data and data["name"] is None:
-                raise ValueError(FIELD_CANNOT_BE_NULL.format(field="name"))
-        return data
 
 
 class WorkspaceResponse(WorkspaceBase):
@@ -50,20 +50,14 @@ class WorkspaceListResponse(BaseSchema):
 
 
 class WorkspaceMemberCreate(BaseSchema):
-    user_id: int = Field(..., ge=1)
+    user_id: PositiveInt
     role: AssignableWorkspaceRole = Field(default=WorkspaceRole.VIEWER)
 
 
-class WorkspaceMemberUpdate(BaseSchema):
-    role: AssignableWorkspaceRole
+class WorkspaceMemberUpdate(BaseUpdateSchema):
+    non_nullable_fields = ("role",)
 
-    @model_validator(mode="before")
-    @classmethod
-    def reject_null_for_non_nullable_fields(cls, data: object) -> object:
-        if isinstance(data, dict):
-            if "role" in data and data["role"] is None:
-                raise ValueError(FIELD_CANNOT_BE_NULL.format(field="role"))
-        return data
+    role: AssignableWorkspaceRole
 
 
 class WorkspaceMemberResponse(BaseSchema):
@@ -74,4 +68,80 @@ class WorkspaceMemberResponse(BaseSchema):
 
 class WorkspaceMemberListResponse(BaseSchema):
     items: list[WorkspaceMemberResponse]
+    total: int
+
+
+class ProjectCreate(BaseSchema):
+    name: str = Field(
+        ...,
+        min_length=NAME_MIN_LENGTH,
+        max_length=NAME_MAX_LENGTH,
+    )
+    description: str | None = None
+
+
+class ProjectUpdate(BaseUpdateSchema):
+    non_nullable_fields = ("name",)
+
+    name: str | None = Field(
+        default=None,
+        min_length=NAME_MIN_LENGTH,
+        max_length=NAME_MAX_LENGTH,
+    )
+    description: str | None = None
+
+
+class ProjectResponse(BaseSchema):
+    id: int
+    workspace_id: int
+    name: str
+    description: str | None = None
+    status: ProjectStatus
+    created_at: datetime
+
+
+class ProjectListResponse(BaseSchema):
+    items: list[ProjectResponse]
+    total: int
+
+
+class LabelCreate(BaseSchema):
+    name: str = Field(
+        ...,
+        min_length=NAME_MIN_LENGTH,
+        max_length=LABEL_NAME_MAX_LENGTH,
+    )
+    color: str = Field(
+        default=DEFAULT_LABEL_COLOR,
+        min_length=NAME_MIN_LENGTH,
+        max_length=COLOR_MAX_LENGTH,
+        pattern=LABEL_COLOR_PATTERN,
+    )
+
+
+class LabelUpdate(BaseUpdateSchema):
+    non_nullable_fields = ("name", "color")
+
+    name: str | None = Field(
+        default=None,
+        min_length=NAME_MIN_LENGTH,
+        max_length=LABEL_NAME_MAX_LENGTH,
+    )
+    color: str | None = Field(
+        default=None,
+        min_length=NAME_MIN_LENGTH,
+        max_length=COLOR_MAX_LENGTH,
+        pattern=LABEL_COLOR_PATTERN,
+    )
+
+
+class LabelResponse(BaseSchema):
+    id: int
+    project_id: int
+    name: str
+    color: str
+
+
+class LabelListResponse(BaseSchema):
+    items: list[LabelResponse]
     total: int
