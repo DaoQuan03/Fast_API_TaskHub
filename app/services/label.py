@@ -1,6 +1,7 @@
 from typing import Annotated
 from fastapi import Depends
 
+from app.core.cache import cache
 from app.core.exceptions import NotFoundException
 from app.core.messages import LABEL_NOT_FOUND, TASK_LABEL_NOT_FOUND
 from app.dependencies import (
@@ -75,6 +76,7 @@ class LabelService:
             raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
         update_data = data.model_dump(exclude_unset=True)
         updated = await self.repository.update_label(label, update_data)
+        cache.delete_prefix("tasks:")
         return LabelResponse.model_validate(updated)
 
     async def delete_label(
@@ -89,6 +91,7 @@ class LabelService:
         if not label:
             raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
         await self.repository.delete_label(label)
+        cache.delete_prefix("tasks:")
 
     async def list_task_labels(
         self,
@@ -120,6 +123,7 @@ class LabelService:
             raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
 
         updated_task = await self.repository.attach_label(access.task.id, label_id)
+        cache.delete_prefix("tasks:")
         return TaskResponse.model_validate(updated_task)
 
     async def detach_label(
@@ -135,6 +139,7 @@ class LabelService:
                     task_id=access.task.id,
                 )
             )
+        cache.delete_prefix("tasks:")
 
 
 def get_label_service(

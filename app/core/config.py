@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.constants import (
     DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES,
+    DEFAULT_CACHE_TTL_SECONDS,
     DEFAULT_JWT_ALGORITHM,
     DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS,
     SECRET_KEY_MIN_LENGTH,
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = DEFAULT_JWT_ALGORITHM
     ACCESS_TOKEN_EXPIRE_MINUTES: int = DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES
     REFRESH_TOKEN_EXPIRE_DAYS: int = DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS
+    CACHE_TTL_SECONDS: int = Field(default=DEFAULT_CACHE_TTL_SECONDS, ge=1)
 
     @field_validator("DEBUG", mode="before")
     @classmethod
