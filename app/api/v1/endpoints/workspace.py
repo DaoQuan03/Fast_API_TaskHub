@@ -80,11 +80,10 @@ async def list_workspaces(
     },
 )
 async def get_workspace(
-    workspace_id: int,
-    _member: WorkspaceMemberViewDep,
+    workspace: WorkspaceMemberViewDep,
     service: WorkspaceServiceDep,
 ) -> WorkspaceResponse:
-    return await service.get_workspace(workspace_id)
+    return await service.get_workspace(workspace)
 
 
 @router.patch(
@@ -98,12 +97,11 @@ async def get_workspace(
     },
 )
 async def update_workspace(
-    workspace_id: int,
     data: WorkspaceUpdate,
-    _owner: WorkspaceOwnerDep,
+    workspace: WorkspaceOwnerDep,
     service: WorkspaceServiceDep,
 ) -> WorkspaceResponse:
-    return await service.update_workspace(workspace_id, data)
+    return await service.update_workspace(workspace, data)
 
 
 @router.delete(
@@ -116,11 +114,10 @@ async def update_workspace(
     },
 )
 async def delete_workspace(
-    workspace_id: int,
-    _owner: WorkspaceOwnerDep,
+    workspace: WorkspaceOwnerDep,
     service: WorkspaceServiceDep,
 ) -> None:
-    await service.delete_workspace(workspace_id)
+    await service.delete_workspace(workspace)
 
 
 @router.get(
@@ -133,11 +130,12 @@ async def delete_workspace(
     },
 )
 async def list_workspace_members(
-    workspace_id: int,
-    _member: WorkspaceMemberViewDep,
+    workspace: WorkspaceMemberViewDep,
     service: WorkspaceServiceDep,
+    page: Annotated[int, Query(ge=DEFAULT_PAGE, description="Page number")] = DEFAULT_PAGE,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT, description="Items per page")] = DEFAULT_LIMIT,
 ) -> WorkspaceMemberListResponse:
-    return await service.list_members(workspace_id)
+    return await service.list_members(workspace, page=page, limit=limit)
 
 
 @router.post(
@@ -153,12 +151,11 @@ async def list_workspace_members(
     },
 )
 async def add_workspace_member(
-    workspace_id: int,
     data: WorkspaceMemberCreate,
-    _owner: WorkspaceOwnerDep,
+    workspace: WorkspaceOwnerDep,
     service: WorkspaceServiceDep,
 ) -> WorkspaceMemberResponse:
-    return await service.add_member(workspace_id, data)
+    return await service.add_member(workspace, data)
 
 
 @router.patch(
@@ -173,13 +170,12 @@ async def add_workspace_member(
     },
 )
 async def update_workspace_member(
-    workspace_id: int,
     user_id: int,
     data: WorkspaceMemberUpdate,
-    _owner: WorkspaceOwnerDep,
+    workspace: WorkspaceOwnerDep,
     service: WorkspaceServiceDep,
 ) -> WorkspaceMemberResponse:
-    return await service.update_member_role(workspace_id, user_id, data)
+    return await service.update_member_role(workspace, user_id, data)
 
 
 @router.delete(
@@ -193,9 +189,8 @@ async def update_workspace_member(
     },
 )
 async def remove_workspace_member(
-    workspace_id: int,
     user_id: int,
-    _owner: WorkspaceOwnerDep,
+    workspace: WorkspaceOwnerDep,
     service: WorkspaceServiceDep,
 ) -> None:
-    await service.remove_member(workspace_id, user_id)
+    await service.remove_member(workspace, user_id)

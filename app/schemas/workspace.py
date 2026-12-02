@@ -1,10 +1,13 @@
 from datetime import datetime
+from typing import Literal
 from pydantic import Field, model_validator
 
 from app.core.constants import NAME_MAX_LENGTH, NAME_MIN_LENGTH
 from app.core.messages import FIELD_CANNOT_BE_NULL
 from app.models.enums import WorkspaceRole
 from app.schemas.base import BaseSchema
+
+AssignableWorkspaceRole = Literal[WorkspaceRole.EDITOR, WorkspaceRole.VIEWER]
 
 
 class WorkspaceBase(BaseSchema):
@@ -48,11 +51,11 @@ class WorkspaceListResponse(BaseSchema):
 
 class WorkspaceMemberCreate(BaseSchema):
     user_id: int = Field(..., ge=1)
-    role: WorkspaceRole = Field(default=WorkspaceRole.VIEWER)
+    role: AssignableWorkspaceRole = Field(default=WorkspaceRole.VIEWER)
 
 
 class WorkspaceMemberUpdate(BaseSchema):
-    role: WorkspaceRole
+    role: AssignableWorkspaceRole
 
     @model_validator(mode="before")
     @classmethod

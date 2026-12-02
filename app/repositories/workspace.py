@@ -9,7 +9,6 @@ from app.core.database import get_db
 from app.core.exceptions import ConflictException
 from app.core.messages import WORKSPACE_MEMBER_ALREADY_EXISTS
 from app.models.enums import WorkspaceRole
-from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
 from app.repositories.base import BaseRepository
 
@@ -61,9 +60,6 @@ class WorkspaceRepository(BaseRepository[Workspace]):
         result = await self.session.scalars(stmt)
         return list(result.all()), total or 0
 
-    async def get_user_by_id(self, user_id: int) -> User | None:
-        return await self.session.get(User, user_id)
-
     async def get_member(
         self,
         workspace_id: int,
@@ -78,6 +74,9 @@ class WorkspaceRepository(BaseRepository[Workspace]):
     async def list_members(
         self,
         workspace_id: int,
+        *,
+        page: int = DEFAULT_PAGE,
+        limit: int = DEFAULT_LIMIT,
     ) -> tuple[list[WorkspaceMember], int]:
         count_stmt = (
             select(func.count())
@@ -89,6 +88,8 @@ class WorkspaceRepository(BaseRepository[Workspace]):
             select(WorkspaceMember)
             .where(WorkspaceMember.workspace_id == workspace_id)
             .order_by(WorkspaceMember.user_id.asc())
+            .offset((page - 1) * limit)
+            .limit(limit)
         )
         result = await self.session.scalars(stmt)
         return list(result.all()), total or 0

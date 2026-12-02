@@ -95,37 +95,34 @@ OwnedTaskDep = Annotated[Task, Depends(verify_task_owner)]
 
 def require_workspace_roles(
     *allowed_roles: WorkspaceRole,
-) -> Callable[..., Coroutine[Any, Any, WorkspaceMember]]:
+) -> Callable[..., Coroutine[Any, Any, Workspace]]:
     async def workspace_role_checker(
         workspace_id: int,
         current_user: CurrentUserDep,
         session: DBSessionDep,
-    ) -> WorkspaceMember:
+    ) -> Workspace:
         workspace = await session.get(Workspace, workspace_id)
         if not workspace:
             raise NotFoundException(
                 WORKSPACE_NOT_FOUND.format(workspace_id=workspace_id)
             )
+        if current_user.role == UserRole.ADMIN:
+            return workspace
+
         stmt = select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == workspace_id,
             WorkspaceMember.user_id == current_user.id,
         )
         member = await session.scalar(stmt)
-        if current_user.role == UserRole.ADMIN and not member:
-            return WorkspaceMember(
-                workspace_id=workspace_id,
-                user_id=current_user.id,
-                role=WorkspaceRole.OWNER,
-            )
         if not member or member.role not in allowed_roles:
             raise ForbiddenException(WORKSPACE_PERMISSION_DENIED)
-        return member
+        return workspace
 
     return workspace_role_checker
 
 
 WorkspaceMemberViewDep = Annotated[
-    WorkspaceMember,
+    Workspace,
     Depends(
         require_workspace_roles(
             WorkspaceRole.OWNER,
@@ -135,6 +132,6 @@ WorkspaceMemberViewDep = Annotated[
     ),
 ]
 WorkspaceOwnerDep = Annotated[
-    WorkspaceMember,
+    Workspace,
     Depends(require_workspace_roles(WorkspaceRole.OWNER)),
 ]
