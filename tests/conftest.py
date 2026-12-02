@@ -8,9 +8,12 @@ from sqlalchemy.pool import StaticPool
 
 os.environ.setdefault("SECRET_KEY", "test-secret-key-at-least-16-chars")
 
-from app import models  # noqa: E402, F401
-from app.core.database import Base, enable_sqlite_foreign_keys, get_db  # noqa: E402
-from app.main import app  # noqa: E402
+from app import models
+from app.core.cache import cache
+from app.core.database import Base, enable_sqlite_foreign_keys, get_db
+from app.main import app
+
+_ = models
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -44,6 +47,8 @@ app.dependency_overrides[get_db] = override_get_db
 
 @pytest.fixture(autouse=True)
 def setup_test_db():
+    cache.clear()
+
     async def _reset() -> None:
         async with test_engine.begin() as conn:
             await conn.run_sync(Base.metadata.drop_all)
@@ -51,6 +56,7 @@ def setup_test_db():
 
     asyncio.run(_reset())
     yield
+    cache.clear()
 
 
 @pytest.fixture

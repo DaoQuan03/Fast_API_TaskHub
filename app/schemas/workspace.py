@@ -3,6 +3,8 @@ from typing import Literal
 from pydantic import Field, PositiveInt
 
 from app.core.constants import (
+    DEFAULT_LIMIT,
+    DEFAULT_PAGE,
     NAME_MAX_LENGTH,
     NAME_MIN_LENGTH,
 )
@@ -43,6 +45,9 @@ class WorkspaceResponse(WorkspaceBase):
 class WorkspaceListResponse(BaseSchema):
     items: list[WorkspaceResponse]
     total: int
+    page: int = DEFAULT_PAGE
+    limit: int = DEFAULT_LIMIT
+    total_pages: int = 0
 
 
 class WorkspaceMemberCreate(BaseSchema):
@@ -65,6 +70,9 @@ class WorkspaceMemberResponse(BaseSchema):
 class WorkspaceMemberListResponse(BaseSchema):
     items: list[WorkspaceMemberResponse]
     total: int
+    page: int = DEFAULT_PAGE
+    limit: int = DEFAULT_LIMIT
+    total_pages: int = 0
 
 
 class ProjectCreate(BaseSchema):
@@ -99,3 +107,6 @@ class ProjectResponse(BaseSchema):
 class ProjectListResponse(BaseSchema):
     items: list[ProjectResponse]
     total: int
+    page: int = DEFAULT_PAGE
+    limit: int = DEFAULT_LIMIT
+    total_pages: int = 0

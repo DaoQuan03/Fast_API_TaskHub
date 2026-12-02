@@ -4,6 +4,12 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.core.messages import FIELD_CANNOT_BE_NULL
 
 
+def calculate_total_pages(total: int, limit: int) -> int:
+    if total <= 0 or limit <= 0:
+        return 0
+    return (total + limit - 1) // limit
+
+
 class BaseSchema(BaseModel):
     model_config = ConfigDict(
         str_strip_whitespace=True,

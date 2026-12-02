@@ -1,6 +1,7 @@
 from typing import Annotated
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
+from app.core.constants import SEARCH_QUERY_MAX_LENGTH
 from app.dependencies import (
     CurrentUserDep,
     PaginationDep,
@@ -72,7 +73,7 @@ async def create_workspace(
 @router.get(
     "",
     response_model=WorkspaceListResponse,
-    summary="List workspaces current user belongs to",
+    summary="List and search workspaces current user belongs to",
     responses={
         status.HTTP_200_OK: {"description": "Workspaces retrieved successfully"},
         **AUTH_RESPONSES,
@@ -82,8 +83,12 @@ async def list_workspaces(
     current_user: CurrentUserDep,
     pagination: PaginationDep,
     service: WorkspaceServiceDep,
+    q: Annotated[
+        str | None,
+        Query(max_length=SEARCH_QUERY_MAX_LENGTH, description="Search workspace name"),
+    ] = None,
 ) -> WorkspaceListResponse:
-    return await service.list_workspaces(current_user, pagination=pagination)
+    return await service.list_workspaces(current_user, pagination=pagination, q=q)
 
 
 @router.get(
@@ -233,7 +238,7 @@ async def create_project(
 @router.get(
     "/{workspace_id}/projects",
     response_model=ProjectListResponse,
-    summary="List projects in workspace",
+    summary="List, search, and filter projects in workspace",
     responses={
         status.HTTP_200_OK: {"description": "Projects retrieved successfully"},
         **WORKSPACE_ACCESS_RESPONSES,
@@ -243,8 +248,21 @@ async def list_projects(
     access: WorkspaceReadDep,
     pagination: PaginationDep,
     service: WorkspaceServiceDep,
+    q: Annotated[
+        str | None,
+        Query(max_length=SEARCH_QUERY_MAX_LENGTH, description="Search project keyword"),
+    ] = None,
+    status_filter: Annotated[
+        ProjectStatus | None,
+        Query(alias="status", description="Filter by project status"),
+    ] = None,
 ) -> ProjectListResponse:
-    return await service.list_projects(access, pagination=pagination)
+    return await service.list_projects(
+        access,
+        pagination=pagination,
+        q=q,
+        status=status_filter,
+    )
 
 
 @projects_router.get(

@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Any
 from fastapi import Depends
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,21 +38,25 @@ class WorkspaceRepository(BaseRepository[Workspace]):
         self,
         user_id: int,
         pagination: PaginationParams,
+        *,
+        q: str | None = None,
     ) -> tuple[list[Workspace], int]:
-        base_filter = (
-            select(Workspace)
-            .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
-            .where(WorkspaceMember.user_id == user_id)
-        )
+        conditions: list[Any] = [WorkspaceMember.user_id == user_id]
+        if q:
+            conditions.append(Workspace.name.ilike(f"%{q}%"))
+
         count_stmt = (
             select(func.count())
             .select_from(Workspace)
             .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
-            .where(WorkspaceMember.user_id == user_id)
+            .where(*conditions)
         )
         total = await self.session.scalar(count_stmt)
         stmt = (
-            base_filter.order_by(Workspace.created_at.asc(), Workspace.id.asc())
+            select(Workspace)
+            .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
+            .where(*conditions)
+            .order_by(Workspace.created_at.asc(), Workspace.id.asc())
             .offset(pagination.offset)
             .limit(pagination.limit)
         )
@@ -146,16 +150,27 @@ class WorkspaceRepository(BaseRepository[Workspace]):
         self,
         workspace_id: int,
         pagination: PaginationParams,
+        *,
+        q: str | None = None,
+        status: ProjectStatus | None = None,
     ) -> tuple[list[Project], int]:
-        count_stmt = (
-            select(func.count())
-            .select_from(Project)
-            .where(Project.workspace_id == workspace_id)
-        )
+        conditions: list[Any] = [Project.workspace_id == workspace_id]
+        if q:
+            pattern = f"%{q}%"
+            conditions.append(
+                or_(
+                    Project.name.ilike(pattern),
+                    Project.description.ilike(pattern),
+                )
+            )
+        if status is not None:
+            conditions.append(Project.status == status)
+
+        count_stmt = select(func.count()).select_from(Project).where(*conditions)
         total = await self.session.scalar(count_stmt)
         stmt = (
             select(Project)
-            .where(Project.workspace_id == workspace_id)
+            .where(*conditions)
             .order_by(Project.created_at.asc(), Project.id.asc())
             .offset(pagination.offset)
             .limit(pagination.limit)
