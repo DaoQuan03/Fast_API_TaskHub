@@ -1,5 +1,5 @@
 from typing import Annotated
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from app.dependencies import (
     CommentModifyDep,
@@ -14,6 +14,7 @@ from app.schemas.comment import (
     CommentResponse,
     CommentUpdate,
 )
+from app.services.background import notify_comment_added
 from app.services.comment import CommentService, get_comment_service
 
 task_comments_router = APIRouter()
@@ -48,10 +49,18 @@ WRITE_RESPONSES = {
 )
 async def create_comment(
     data: CommentCreate,
+    background_tasks: BackgroundTasks,
     access: TaskWriteActiveDep,
     service: CommentServiceDep,
 ) -> CommentResponse:
-    return await service.create_comment(access, data)
+    comment = await service.create_comment(access, data)
+    background_tasks.add_task(
+        notify_comment_added,
+        comment.task_id,
+        comment.id,
+        comment.author_id,
+    )
+    return comment
 
 
 @task_comments_router.get(
