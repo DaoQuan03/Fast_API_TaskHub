@@ -3,19 +3,13 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import PositiveInt
 
 from app.dependencies import (
-    CommentModifyDep,
     CurrentUserDep,
-    LabelIdPath,
     PaginationDep,
     TaskReadDep,
     TaskWriteActiveDep,
 )
 from app.models.enums import TaskPriority, TaskStatus
 from app.schemas.task import (
-    CommentCreate,
-    CommentListResponse,
-    CommentResponse,
-    CommentUpdate,
     TaskCreate,
     TaskFilterParams,
     TaskListResponse,
@@ -25,7 +19,6 @@ from app.schemas.task import (
 from app.services.task import TaskService, get_task_service
 
 router = APIRouter()
-comments_router = APIRouter()
 
 TaskServiceDep = Annotated[TaskService, Depends(get_task_service)]
 
@@ -158,107 +151,3 @@ async def delete_task(
     service: TaskServiceDep,
 ) -> None:
     await service.delete_task(access)
-
-
-@router.post(
-    "/{task_id}/labels/{label_id}",
-    response_model=TaskResponse,
-    summary="Attach a label to a task",
-    responses={
-        status.HTTP_200_OK: {"description": "Label attached successfully"},
-        **TASK_WRITE_RESPONSES,
-    },
-)
-async def attach_label_to_task(
-    label_id: LabelIdPath,
-    access: TaskWriteActiveDep,
-    service: TaskServiceDep,
-) -> TaskResponse:
-    return await service.attach_label(access, label_id)
-
-
-@router.delete(
-    "/{task_id}/labels/{label_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Detach a label from a task",
-    responses={
-        status.HTTP_204_NO_CONTENT: {"description": "Label detached successfully"},
-        **TASK_WRITE_RESPONSES,
-    },
-)
-async def detach_label_from_task(
-    label_id: LabelIdPath,
-    access: TaskWriteActiveDep,
-    service: TaskServiceDep,
-) -> None:
-    await service.detach_label(access, label_id)
-
-
-@router.post(
-    "/{task_id}/comments",
-    response_model=CommentResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Add a comment to a task",
-    responses={
-        status.HTTP_201_CREATED: {"description": "Comment created successfully"},
-        **TASK_WRITE_RESPONSES,
-    },
-)
-async def create_comment(
-    data: CommentCreate,
-    access: TaskWriteActiveDep,
-    service: TaskServiceDep,
-) -> CommentResponse:
-    return await service.create_comment(access, data)
-
-
-@router.get(
-    "/{task_id}/comments",
-    response_model=CommentListResponse,
-    summary="List comments of a task",
-    responses={
-        status.HTTP_200_OK: {"description": "Comments retrieved successfully"},
-        **AUTH_RESPONSES,
-        **FORBIDDEN_RESPONSE,
-        **NOT_FOUND_RESPONSE,
-    },
-)
-async def list_comments(
-    access: TaskReadDep,
-    pagination: PaginationDep,
-    service: TaskServiceDep,
-) -> CommentListResponse:
-    return await service.list_comments(access, pagination=pagination)
-
-
-@comments_router.patch(
-    "/{comment_id}",
-    response_model=CommentResponse,
-    summary="Update a comment by ID (Author or Workspace Owner/Admin)",
-    responses={
-        status.HTTP_200_OK: {"description": "Comment updated successfully"},
-        **TASK_WRITE_RESPONSES,
-    },
-)
-async def update_comment(
-    data: CommentUpdate,
-    access: CommentModifyDep,
-    service: TaskServiceDep,
-) -> CommentResponse:
-    return await service.update_comment(access, data)
-
-
-@comments_router.delete(
-    "/{comment_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a comment by ID (Author or Workspace Owner/Admin)",
-    responses={
-        status.HTTP_204_NO_CONTENT: {"description": "Comment deleted successfully"},
-        **TASK_WRITE_RESPONSES,
-    },
-)
-async def delete_comment(
-    access: CommentModifyDep,
-    service: TaskServiceDep,
-) -> None:
-    await service.delete_comment(access)

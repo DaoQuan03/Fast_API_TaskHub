@@ -8,6 +8,7 @@ COMMENT_NOT_FOUND = "Comment with ID {comment_id} not found"
 WORKSPACE_MEMBER_NOT_FOUND = "User with ID {user_id} is not a member of workspace {workspace_id}"
 DUE_DATE_IN_PAST = "due_date cannot be in the past"
 FIELD_CANNOT_BE_NULL = "{field} cannot be null"
+INVALID_LABEL_COLOR = "Label color must be a valid hex code like #3B82F6"
 
 SECRET_KEY_TOO_SHORT = "SECRET_KEY must be at least {min_length} characters"
 INVALID_CREDENTIALS = "Invalid email or password"

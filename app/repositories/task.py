@@ -1,17 +1,13 @@
 from typing import Annotated, Any
 from fastapi import Depends
 from sqlalchemy import delete, func, or_, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
-from app.core.exceptions import ConflictException
-from app.core.messages import TASK_LABEL_ALREADY_ATTACHED
 from app.dependencies import PaginationParams
-from app.models.comment import Comment
 from app.models.enums import UserRole
-from app.models.label import Label, TaskLabel
+from app.models.label import TaskLabel
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
@@ -112,92 +108,9 @@ class TaskRepository(BaseRepository[Task]):
         )
         return (await self.session.scalar(stmt)) is not None
 
-    async def get_label_by_id(self, label_id: int) -> Label | None:
-        return await self.session.get(Label, label_id)
-
-    async def attach_label(self, task_id: int, label_id: int) -> Task:
-        link = TaskLabel(task_id=task_id, label_id=label_id)
-        self.session.add(link)
-        try:
-            await self.session.flush()
-        except IntegrityError:
-            await self.session.rollback()
-            raise ConflictException(TASK_LABEL_ALREADY_ATTACHED)
-
-        stmt = (
-            select(Task)
-            .options(selectinload(Task.labels))
-            .where(Task.id == task_id)
-            .execution_options(populate_existing=True)
-        )
-        task = await self.session.scalar(stmt)
-        assert task is not None
-        return task
-
-    async def detach_label(self, task_id: int, label_id: int) -> bool:
-        stmt = delete(TaskLabel).where(
-            TaskLabel.task_id == task_id,
-            TaskLabel.label_id == label_id,
-        )
-        result = await self.session.execute(stmt)
-        await self.session.flush()
-        return (result.rowcount or 0) > 0
-
     async def clear_task_labels(self, task_id: int) -> None:
         stmt = delete(TaskLabel).where(TaskLabel.task_id == task_id)
         await self.session.execute(stmt)
-        await self.session.flush()
-
-    async def create_comment(
-        self,
-        *,
-        task_id: int,
-        author_id: int,
-        content: str,
-    ) -> Comment:
-        comment = Comment(
-            task_id=task_id,
-            author_id=author_id,
-            content=content,
-        )
-        self.session.add(comment)
-        await self.session.flush()
-        await self.session.refresh(comment)
-        return comment
-
-    async def list_comments(
-        self,
-        task_id: int,
-        pagination: PaginationParams,
-    ) -> tuple[list[Comment], int]:
-        count_stmt = (
-            select(func.count())
-            .select_from(Comment)
-            .where(Comment.task_id == task_id)
-        )
-        total = await self.session.scalar(count_stmt)
-        stmt = (
-            select(Comment)
-            .where(Comment.task_id == task_id)
-            .order_by(Comment.created_at.asc(), Comment.id.asc())
-            .offset(pagination.offset)
-            .limit(pagination.limit)
-        )
-        result = await self.session.scalars(stmt)
-        return list(result.all()), total or 0
-
-    async def update_comment(
-        self,
-        comment: Comment,
-        content: str,
-    ) -> Comment:
-        comment.content = content
-        await self.session.flush()
-        await self.session.refresh(comment)
-        return comment
-
-    async def delete_comment(self, comment: Comment) -> None:
-        await self.session.delete(comment)
         await self.session.flush()
 
 
