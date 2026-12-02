@@ -1,14 +1,16 @@
+from datetime import datetime
 from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import PositiveInt
 
+from app.core.constants import SEARCH_QUERY_MAX_LENGTH
 from app.dependencies import (
     CurrentUserDep,
     PaginationDep,
     TaskReadDep,
     TaskWriteActiveDep,
 )
-from app.models.enums import TaskPriority, TaskStatus
+from app.models.enums import SortOrder, TaskPriority, TaskSortBy, TaskStatus
 from app.schemas.task import (
     TaskCreate,
     TaskFilterParams,
@@ -61,7 +63,7 @@ async def create_task(
 @router.get(
     "",
     response_model=TaskListResponse,
-    summary="List all tasks with filtering and pagination",
+    summary="Search, filter, sort, and paginate tasks",
     responses={
         status.HTTP_200_OK: {"description": "List of tasks retrieved successfully"},
         **AUTH_RESPONSES,
@@ -72,6 +74,10 @@ async def list_tasks(
     service: TaskServiceDep,
     current_user: CurrentUserDep,
     pagination: PaginationDep,
+    q: Annotated[
+        str | None,
+        Query(max_length=SEARCH_QUERY_MAX_LENGTH, description="Search keyword"),
+    ] = None,
     status_filter: Annotated[
         list[TaskStatus] | None,
         Query(alias="status", description="Filter by task statuses"),
@@ -88,12 +94,38 @@ async def list_tasks(
         PositiveInt | None,
         Query(description="Filter by project ID"),
     ] = None,
+    label_id: Annotated[
+        PositiveInt | None,
+        Query(description="Filter by attached label ID"),
+    ] = None,
+    due_from: Annotated[
+        datetime | None,
+        Query(description="Filter tasks due on or after this timestamp"),
+    ] = None,
+    due_to: Annotated[
+        datetime | None,
+        Query(description="Filter tasks due on or before this timestamp"),
+    ] = None,
+    sort_by: Annotated[
+        TaskSortBy,
+        Query(description="Sort field"),
+    ] = TaskSortBy.CREATED_AT,
+    sort_order: Annotated[
+        SortOrder,
+        Query(description="Sort direction"),
+    ] = SortOrder.ASC,
 ) -> TaskListResponse:
     filters = TaskFilterParams(
+        q=q,
         status=status_filter,
         priority=priority_filter,
         assignee_id=assignee_id,
         project_id=project_id,
+        label_id=label_id,
+        due_from=due_from,
+        due_to=due_to,
+        sort_by=sort_by,
+        sort_order=sort_order,
     )
     return await service.list_tasks(
         current_user=current_user,

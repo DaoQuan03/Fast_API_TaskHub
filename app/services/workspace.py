@@ -1,6 +1,8 @@
 from typing import Annotated
 from fastapi import Depends
 
+from app.core.cache import cache, make_cache_key
+from app.core.config import settings
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.messages import (
     CANNOT_REMOVE_OR_DEMOTE_WORKSPACE_OWNER,
@@ -16,6 +18,7 @@ from app.models.enums import ProjectStatus
 from app.models.user import User
 from app.repositories.user import UserRepository, get_user_repository
 from app.repositories.workspace import WorkspaceRepository, get_workspace_repository
+from app.schemas.base import calculate_total_pages
 from app.schemas.workspace import (
     ProjectCreate,
     ProjectListResponse,
@@ -50,21 +53,41 @@ class WorkspaceService:
             name=data.name,
             owner_id=current_user.id,
         )
+        cache.delete_prefix("workspaces:")
         return WorkspaceResponse.model_validate(workspace)
 
     async def list_workspaces(
         self,
         current_user: User,
         pagination: PaginationParams,
+        *,
+        q: str | None = None,
     ) -> WorkspaceListResponse:
+        cache_key = make_cache_key(
+            "workspaces",
+            user_id=current_user.id,
+            page=pagination.page,
+            limit=pagination.limit,
+            q=q,
+        )
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         items, total = await self.repository.get_multi_for_user(
             current_user.id,
             pagination=pagination,
+            q=q,
         )
-        return WorkspaceListResponse(
+        response = WorkspaceListResponse(
             items=[WorkspaceResponse.model_validate(item) for item in items],
             total=total,
+            page=pagination.page,
+            limit=pagination.limit,
+            total_pages=calculate_total_pages(total, pagination.limit),
         )
+        cache.set(cache_key, response, settings.CACHE_TTL_SECONDS)
+        return response
 
     async def get_workspace(
         self,
@@ -79,6 +102,7 @@ class WorkspaceService:
     ) -> WorkspaceResponse:
         update_data = data.model_dump(exclude_unset=True)
         updated = await self.repository.update(access.workspace, update_data)
+        cache.delete_prefix("workspaces:")
         return WorkspaceResponse.model_validate(updated)
 
     async def delete_workspace(
@@ -86,6 +110,9 @@ class WorkspaceService:
         access: WorkspaceAccessContext,
     ) -> None:
         await self.repository.delete(access.workspace)
+        cache.delete_prefix("workspaces:")
+        cache.delete_prefix("projects:")
+        cache.delete_prefix("tasks:")
 
     async def list_members(
         self,
@@ -99,6 +126,9 @@ class WorkspaceService:
         return WorkspaceMemberListResponse(
             items=[WorkspaceMemberResponse.model_validate(item) for item in items],
             total=total,
+            page=pagination.page,
+            limit=pagination.limit,
+            total_pages=calculate_total_pages(total, pagination.limit),
         )
 
     async def add_member(
@@ -115,6 +145,8 @@ class WorkspaceService:
             user_id=data.user_id,
             role=data.role,
         )
+        cache.delete_prefix("workspaces:")
+        cache.delete_prefix("tasks:")
         return WorkspaceMemberResponse.model_validate(member)
 
     async def update_member_role(
@@ -158,6 +190,8 @@ class WorkspaceService:
             )
 
         await self.repository.remove_member(member)
+        cache.delete_prefix("workspaces:")
+        cache.delete_prefix("tasks:")
 
     async def create_project(
         self,
@@ -169,21 +203,44 @@ class WorkspaceService:
             name=data.name,
             description=data.description,
         )
+        cache.delete_prefix("projects:")
         return ProjectResponse.model_validate(project)
 
     async def list_projects(
         self,
         access: WorkspaceAccessContext,
         pagination: PaginationParams,
+        *,
+        q: str | None = None,
+        status: ProjectStatus | None = None,
     ) -> ProjectListResponse:
+        cache_key = make_cache_key(
+            "projects",
+            workspace_id=access.workspace.id,
+            page=pagination.page,
+            limit=pagination.limit,
+            q=q,
+            status=status.value if status is not None else None,
+        )
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         items, total = await self.repository.list_projects(
             access.workspace.id,
             pagination=pagination,
+            q=q,
+            status=status,
         )
-        return ProjectListResponse(
+        response = ProjectListResponse(
             items=[ProjectResponse.model_validate(item) for item in items],
             total=total,
+            page=pagination.page,
+            limit=pagination.limit,
+            total_pages=calculate_total_pages(total, pagination.limit),
         )
+        cache.set(cache_key, response, settings.CACHE_TTL_SECONDS)
+        return response
 
     async def get_project(
         self,
@@ -198,6 +255,7 @@ class WorkspaceService:
     ) -> ProjectResponse:
         update_data = data.model_dump(exclude_unset=True)
         updated = await self.repository.update_project(access.project, update_data)
+        cache.delete_prefix("projects:")
         return ProjectResponse.model_validate(updated)
 
     async def set_project_status(
@@ -209,6 +267,7 @@ class WorkspaceService:
             access.project,
             {"status": status},
         )
+        cache.delete_prefix("projects:")
         return ProjectResponse.model_validate(updated)
 
     async def delete_project(
@@ -216,6 +275,8 @@ class WorkspaceService:
         access: ProjectAccessContext,
     ) -> None:
         await self.repository.delete_project(access.project)
+        cache.delete_prefix("projects:")
+        cache.delete_prefix("tasks:")
 
 
 def get_workspace_service(
