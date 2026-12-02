@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import EmailStr, Field, field_validator, model_validator
+from pydantic import EmailStr, Field, field_validator
 
 from app.core.constants import (
     EMAIL_MAX_LENGTH,
@@ -10,9 +10,9 @@ from app.core.constants import (
     PASSWORD_MIN_LENGTH,
     TOKEN_TYPE_BEARER,
 )
-from app.core.messages import FIELD_CANNOT_BE_NULL, PASSWORD_TOO_LONG_BYTES
+from app.core.messages import PASSWORD_TOO_LONG_BYTES
 from app.models.enums import UserRole
-from app.schemas.base import BaseSchema
+from app.schemas.base import BaseSchema, BaseUpdateSchema
 
 
 def validate_password_bytes(value: str) -> str:
@@ -107,23 +107,19 @@ class UserResponse(BaseSchema):
     created_at: datetime
 
 
-class UserMeUpdate(BaseSchema):
+class UserMeUpdate(BaseUpdateSchema):
+    non_nullable_fields = ("full_name",)
+
     full_name: str | None = Field(
         default=None,
         min_length=NAME_MIN_LENGTH,
         max_length=NAME_MAX_LENGTH,
     )
 
-    @model_validator(mode="before")
-    @classmethod
-    def reject_null_for_non_nullable_fields(cls, data: object) -> object:
-        if isinstance(data, dict):
-            if "full_name" in data and data["full_name"] is None:
-                raise ValueError(FIELD_CANNOT_BE_NULL.format(field="full_name"))
-        return data
 
+class UserUpdate(BaseUpdateSchema):
+    non_nullable_fields = ("full_name", "role", "is_active")
 
-class UserUpdate(BaseSchema):
     full_name: str | None = Field(
         default=None,
         min_length=NAME_MIN_LENGTH,
@@ -131,12 +127,3 @@ class UserUpdate(BaseSchema):
     )
     role: UserRole | None = None
     is_active: bool | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def reject_null_for_non_nullable_fields(cls, data: object) -> object:
-        if isinstance(data, dict):
-            for field in ("full_name", "role", "is_active"):
-                if field in data and data[field] is None:
-                    raise ValueError(FIELD_CANNOT_BE_NULL.format(field=field))
-        return data
