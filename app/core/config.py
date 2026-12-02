@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES
     REFRESH_TOKEN_EXPIRE_DAYS: int = DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS
     CACHE_TTL_SECONDS: int = Field(default=DEFAULT_CACHE_TTL_SECONDS, ge=1)
+    CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:8000"]
 
     @field_validator("DEBUG", mode="before")
     @classmethod
@@ -40,6 +41,15 @@ class Settings(BaseSettings):
                 SECRET_KEY_TOO_SHORT.format(min_length=SECRET_KEY_MIN_LENGTH)
             )
         return v.strip()
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: object) -> list[str]:
+        if isinstance(v, str):
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
+        if isinstance(v, list):
+            return [str(origin).strip() for origin in v if str(origin).strip()]
+        return []
 
     model_config = SettingsConfigDict(
         env_file=".env",
