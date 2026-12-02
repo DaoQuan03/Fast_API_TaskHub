@@ -2,20 +2,13 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.core.constants import WORKSPACE_READ_ROLES, WORKSPACE_WRITE_ROLES
-from app.core.exceptions import (
-    NotFoundException,
-    UnprocessableEntityException,
-)
+from app.core.exceptions import UnprocessableEntityException
 from app.core.messages import (
     ASSIGNEE_NOT_FOUND,
     ASSIGNEE_NOT_IN_WORKSPACE,
-    LABEL_NOT_FOUND,
-    LABEL_NOT_IN_PROJECT,
     PERSONAL_TASK_ASSIGNEE_INVALID,
-    TASK_LABEL_NOT_FOUND,
 )
 from app.dependencies import (
-    CommentAccessContext,
     PaginationParams,
     TaskAccessContext,
     resolve_project_access,
@@ -26,10 +19,6 @@ from app.models.user import User
 from app.repositories.task import TaskRepository, get_task_repository
 from app.repositories.user import UserRepository, get_user_repository
 from app.schemas.task import (
-    CommentCreate,
-    CommentListResponse,
-    CommentResponse,
-    CommentUpdate,
     TaskCreate,
     TaskFilterParams,
     TaskListResponse,
@@ -149,78 +138,6 @@ class TaskService:
         access: TaskAccessContext,
     ) -> None:
         await self.repository.delete(access.task)
-
-    async def attach_label(
-        self,
-        access: TaskAccessContext,
-        label_id: int,
-    ) -> TaskResponse:
-        label = await self.repository.get_label_by_id(label_id)
-        if not label:
-            raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
-
-        if access.task.project_id is None or label.project_id != access.task.project_id:
-            raise UnprocessableEntityException(LABEL_NOT_IN_PROJECT)
-
-        updated_task = await self.repository.attach_label(access.task.id, label_id)
-        return TaskResponse.model_validate(updated_task)
-
-    async def detach_label(
-        self,
-        access: TaskAccessContext,
-        label_id: int,
-    ) -> None:
-        removed = await self.repository.detach_label(access.task.id, label_id)
-        if not removed:
-            raise NotFoundException(
-                TASK_LABEL_NOT_FOUND.format(
-                    label_id=label_id,
-                    task_id=access.task.id,
-                )
-            )
-
-    async def create_comment(
-        self,
-        access: TaskAccessContext,
-        data: CommentCreate,
-    ) -> CommentResponse:
-        comment = await self.repository.create_comment(
-            task_id=access.task.id,
-            author_id=access.current_user.id,
-            content=data.content,
-        )
-        return CommentResponse.model_validate(comment)
-
-    async def list_comments(
-        self,
-        access: TaskAccessContext,
-        pagination: PaginationParams,
-    ) -> CommentListResponse:
-        items, total = await self.repository.list_comments(
-            access.task.id,
-            pagination=pagination,
-        )
-        return CommentListResponse(
-            items=[CommentResponse.model_validate(item) for item in items],
-            total=total,
-        )
-
-    async def update_comment(
-        self,
-        access: CommentAccessContext,
-        data: CommentUpdate,
-    ) -> CommentResponse:
-        updated = await self.repository.update_comment(
-            access.comment,
-            data.content,
-        )
-        return CommentResponse.model_validate(updated)
-
-    async def delete_comment(
-        self,
-        access: CommentAccessContext,
-    ) -> None:
-        await self.repository.delete_comment(access.comment)
 
     async def _validate_assignee(
         self,

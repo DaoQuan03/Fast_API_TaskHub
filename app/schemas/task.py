@@ -1,15 +1,11 @@
 from datetime import datetime, timezone
 from pydantic import Field, PositiveInt, field_validator
 
-from app.core.constants import (
-    NON_EMPTY_STR_MIN_LENGTH,
-    TASK_TITLE_MAX_LENGTH,
-    TASK_TITLE_MIN_LENGTH,
-)
+from app.core.constants import TASK_TITLE_MAX_LENGTH, TASK_TITLE_MIN_LENGTH
 from app.core.messages import DUE_DATE_IN_PAST
 from app.models.enums import TaskPriority, TaskStatus
 from app.schemas.base import BaseSchema, BaseUpdateSchema
-from app.schemas.workspace import LabelResponse
+from app.schemas.label import LabelResponse
 
 
 def _validate_due_date_not_past(value: datetime | None) -> datetime | None:
@@ -83,26 +79,3 @@ class TaskFilterParams(BaseSchema):
     priority: list[TaskPriority] | None = None
     assignee_id: PositiveInt | None = None
     project_id: PositiveInt | None = None
-
-
-class CommentCreate(BaseSchema):
-    content: str = Field(..., min_length=NON_EMPTY_STR_MIN_LENGTH)
-
-
-class CommentUpdate(BaseUpdateSchema):
-    non_nullable_fields = ("content",)
-
-    content: str = Field(..., min_length=NON_EMPTY_STR_MIN_LENGTH)
-
-
-class CommentResponse(BaseSchema):
-    id: int
-    task_id: int
-    author_id: int
-    content: str
-    created_at: datetime
-
-
-class CommentListResponse(BaseSchema):
-    items: list[CommentResponse]
-    total: int

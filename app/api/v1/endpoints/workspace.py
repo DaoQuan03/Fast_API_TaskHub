@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends, status
 
 from app.dependencies import (
     CurrentUserDep,
-    LabelIdPath,
     PaginationDep,
     ProjectOwnerDep,
     ProjectReadDep,
@@ -16,10 +15,6 @@ from app.dependencies import (
 )
 from app.models.enums import ProjectStatus
 from app.schemas.workspace import (
-    LabelCreate,
-    LabelListResponse,
-    LabelResponse,
-    LabelUpdate,
     ProjectCreate,
     ProjectListResponse,
     ProjectResponse,
@@ -331,73 +326,3 @@ async def delete_project(
     service: WorkspaceServiceDep,
 ) -> None:
     await service.delete_project(access)
-
-
-@projects_router.post(
-    "/{project_id}/labels",
-    response_model=LabelResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Create a label in project",
-    responses={
-        status.HTTP_201_CREATED: {"description": "Label created successfully"},
-        **PROJECT_WRITE_RESPONSES,
-    },
-)
-async def create_label(
-    data: LabelCreate,
-    access: ProjectWriteActiveDep,
-    service: WorkspaceServiceDep,
-) -> LabelResponse:
-    return await service.create_label(access, data)
-
-
-@projects_router.get(
-    "/{project_id}/labels",
-    response_model=LabelListResponse,
-    summary="List labels in project",
-    responses={
-        status.HTTP_200_OK: {"description": "Labels retrieved successfully"},
-        **WORKSPACE_ACCESS_RESPONSES,
-    },
-)
-async def list_labels(
-    access: ProjectReadDep,
-    pagination: PaginationDep,
-    service: WorkspaceServiceDep,
-) -> LabelListResponse:
-    return await service.list_labels(access, pagination=pagination)
-
-
-@projects_router.patch(
-    "/{project_id}/labels/{label_id}",
-    response_model=LabelResponse,
-    summary="Update a label in project",
-    responses={
-        status.HTTP_200_OK: {"description": "Label updated successfully"},
-        **PROJECT_WRITE_RESPONSES,
-    },
-)
-async def update_label(
-    label_id: LabelIdPath,
-    data: LabelUpdate,
-    access: ProjectWriteActiveDep,
-    service: WorkspaceServiceDep,
-) -> LabelResponse:
-    return await service.update_label(access, label_id, data)
-
-
-@projects_router.delete(
-    "/{project_id}/labels/{label_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a label in project",
-    responses={
-        status.HTTP_204_NO_CONTENT: {"description": "Label deleted successfully"},
-        **PROJECT_WRITE_RESPONSES,
-    },
-)
-async def delete_label(
-    label_id: LabelIdPath,
-    access: ProjectWriteActiveDep,
-    service: WorkspaceServiceDep,
-) -> None:
-    await service.delete_label(access, label_id)
