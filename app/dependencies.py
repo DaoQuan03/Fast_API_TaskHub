@@ -17,13 +17,14 @@ from app.core.messages import (
     INVALID_OR_EXPIRED_TOKEN,
     PERMISSION_DENIED,
     TASK_NOT_FOUND,
+    WORKSPACE_NOT_FOUND,
     WORKSPACE_PERMISSION_DENIED,
 )
 from app.core.security import decode_token
 from app.models.enums import TokenType, UserRole, WorkspaceRole
 from app.models.task import Task
 from app.models.user import User
-from app.models.workspace import WorkspaceMember
+from app.models.workspace import Workspace, WorkspaceMember
 from app.repositories.task import TaskRepository, get_task_repository
 
 http_bearer = HTTPBearer(auto_error=False)
@@ -94,12 +95,20 @@ OwnedTaskDep = Annotated[Task, Depends(verify_task_owner)]
 
 def require_workspace_roles(
     *allowed_roles: WorkspaceRole,
-) -> Callable[..., Coroutine[Any, Any, WorkspaceMember]]:
+) -> Callable[..., Coroutine[Any, Any, Workspace]]:
     async def workspace_role_checker(
         workspace_id: int,
         current_user: CurrentUserDep,
         session: DBSessionDep,
-    ) -> WorkspaceMember:
+    ) -> Workspace:
+        workspace = await session.get(Workspace, workspace_id)
+        if not workspace:
+            raise NotFoundException(
+                WORKSPACE_NOT_FOUND.format(workspace_id=workspace_id)
+            )
+        if current_user.role == UserRole.ADMIN:
+            return workspace
+
         stmt = select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == workspace_id,
             WorkspaceMember.user_id == current_user.id,
@@ -107,6 +116,22 @@ def require_workspace_roles(
         member = await session.scalar(stmt)
         if not member or member.role not in allowed_roles:
             raise ForbiddenException(WORKSPACE_PERMISSION_DENIED)
-        return member
+        return workspace
 
     return workspace_role_checker
+
+
+WorkspaceMemberViewDep = Annotated[
+    Workspace,
+    Depends(
+        require_workspace_roles(
+            WorkspaceRole.OWNER,
+            WorkspaceRole.EDITOR,
+            WorkspaceRole.VIEWER,
+        )
+    ),
+]
+WorkspaceOwnerDep = Annotated[
+    Workspace,
+    Depends(require_workspace_roles(WorkspaceRole.OWNER)),
+]
