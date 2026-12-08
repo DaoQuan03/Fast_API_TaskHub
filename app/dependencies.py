@@ -276,6 +276,64 @@ async def resolve_task_access(
     )
 
 
+async def _load_comment_access(
+    comment_id: int,
+    current_user: User,
+    session: AsyncSession,
+    *,
+    for_modify: bool,
+) -> CommentAccessContext:
+    stmt = (
+        select(Comment, Task, Project, WorkspaceMember.role)
+        .join(Task, Task.id == Comment.task_id)
+        .outerjoin(Project, Project.id == Task.project_id)
+        .outerjoin(
+            WorkspaceMember,
+            (WorkspaceMember.workspace_id == Project.workspace_id)
+            & (WorkspaceMember.user_id == current_user.id),
+        )
+        .where(Comment.id == comment_id)
+    )
+    row = (await session.execute(stmt)).first()
+    if not row:
+        raise NotFoundException(COMMENT_NOT_FOUND.format(comment_id=comment_id))
+    comment, task, project, member_role = row
+
+    if current_user.role == UserRole.ADMIN:
+        effective_role = WorkspaceRole.OWNER
+    elif project is not None:
+        if member_role is None:
+            raise ForbiddenException(WORKSPACE_PERMISSION_DENIED)
+        if for_modify and comment.author_id != current_user.id and member_role != WorkspaceRole.OWNER:
+            raise ForbiddenException(PERMISSION_DENIED)
+        effective_role = member_role
+    else:
+        allowed_personal = (
+            comment.author_id == current_user.id
+            or (
+                not for_modify
+                and (
+                    task.created_by == current_user.id
+                    or task.assignee_id == current_user.id
+                )
+            )
+        )
+        if not allowed_personal:
+            raise ForbiddenException(PERMISSION_DENIED)
+        effective_role = WorkspaceRole.EDITOR
+
+    if for_modify and project is not None and project.status == ProjectStatus.ARCHIVED:
+        raise ConflictException(PROJECT_IS_ARCHIVED)
+
+    return CommentAccessContext(
+        comment=comment,
+        task=task,
+        project=project,
+        role=effective_role,
+        current_user=current_user,
+    )
+
+
 def require_workspace_roles(
     allowed_roles: frozenset[WorkspaceRole],
 ) -> Callable[..., Coroutine[Any, Any, WorkspaceAccessContext]]:
@@ -336,49 +394,29 @@ def require_task_roles(
     return task_checker
 
 
+async def verify_comment_read_access(
+    comment_id: CommentIdPath,
+    current_user: CurrentUserDep,
+    session: DBSessionDep,
+) -> CommentAccessContext:
+    return await _load_comment_access(
+        comment_id,
+        current_user,
+        session,
+        for_modify=False,
+    )
+
+
 async def verify_comment_modify_access(
     comment_id: CommentIdPath,
     current_user: CurrentUserDep,
     session: DBSessionDep,
 ) -> CommentAccessContext:
-    stmt = (
-        select(Comment, Task, Project, WorkspaceMember.role)
-        .join(Task, Task.id == Comment.task_id)
-        .outerjoin(Project, Project.id == Task.project_id)
-        .outerjoin(
-            WorkspaceMember,
-            (WorkspaceMember.workspace_id == Project.workspace_id)
-            & (WorkspaceMember.user_id == current_user.id),
-        )
-        .where(Comment.id == comment_id)
-    )
-    row = (await session.execute(stmt)).first()
-    if not row:
-        raise NotFoundException(COMMENT_NOT_FOUND.format(comment_id=comment_id))
-    comment, task, project, member_role = row
-
-    if current_user.role == UserRole.ADMIN:
-        effective_role = WorkspaceRole.OWNER
-    elif project is not None:
-        if member_role is None:
-            raise ForbiddenException(WORKSPACE_PERMISSION_DENIED)
-        if comment.author_id != current_user.id and member_role != WorkspaceRole.OWNER:
-            raise ForbiddenException(PERMISSION_DENIED)
-        effective_role = member_role
-    else:
-        if comment.author_id != current_user.id:
-            raise ForbiddenException(PERMISSION_DENIED)
-        effective_role = WorkspaceRole.EDITOR
-
-    if project is not None and project.status == ProjectStatus.ARCHIVED:
-        raise ConflictException(PROJECT_IS_ARCHIVED)
-
-    return CommentAccessContext(
-        comment=comment,
-        task=task,
-        project=project,
-        role=effective_role,
-        current_user=current_user,
+    return await _load_comment_access(
+        comment_id,
+        current_user,
+        session,
+        for_modify=True,
     )
 
 
@@ -421,6 +459,10 @@ TaskWriteActiveDep = Annotated[
     Depends(require_task_roles(WORKSPACE_WRITE_ROLES, require_active=True)),
 ]
 
+CommentReadDep = Annotated[
+    CommentAccessContext,
+    Depends(verify_comment_read_access),
+]
 CommentModifyDep = Annotated[
     CommentAccessContext,
     Depends(verify_comment_modify_access),

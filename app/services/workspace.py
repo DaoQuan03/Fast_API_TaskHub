@@ -4,7 +4,6 @@ from fastapi import Depends
 from app.core.exceptions import BadRequestException, NotFoundException
 from app.core.messages import (
     CANNOT_REMOVE_OR_DEMOTE_WORKSPACE_OWNER,
-    LABEL_NOT_FOUND,
     USER_NOT_FOUND,
     WORKSPACE_MEMBER_NOT_FOUND,
 )
@@ -18,10 +17,6 @@ from app.models.user import User
 from app.repositories.user import UserRepository, get_user_repository
 from app.repositories.workspace import WorkspaceRepository, get_workspace_repository
 from app.schemas.workspace import (
-    LabelCreate,
-    LabelListResponse,
-    LabelResponse,
-    LabelUpdate,
     ProjectCreate,
     ProjectListResponse,
     ProjectResponse,
@@ -221,61 +216,6 @@ class WorkspaceService:
         access: ProjectAccessContext,
     ) -> None:
         await self.repository.delete_project(access.project)
-
-    async def create_label(
-        self,
-        access: ProjectAccessContext,
-        data: LabelCreate,
-    ) -> LabelResponse:
-        label = await self.repository.create_label(
-            project_id=access.project.id,
-            name=data.name,
-            color=data.color,
-        )
-        return LabelResponse.model_validate(label)
-
-    async def list_labels(
-        self,
-        access: ProjectAccessContext,
-        pagination: PaginationParams,
-    ) -> LabelListResponse:
-        items, total = await self.repository.list_labels(
-            access.project.id,
-            pagination=pagination,
-        )
-        return LabelListResponse(
-            items=[LabelResponse.model_validate(item) for item in items],
-            total=total,
-        )
-
-    async def update_label(
-        self,
-        access: ProjectAccessContext,
-        label_id: int,
-        data: LabelUpdate,
-    ) -> LabelResponse:
-        label = await self.repository.get_label_in_project(
-            access.project.id,
-            label_id,
-        )
-        if not label:
-            raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
-        update_data = data.model_dump(exclude_unset=True)
-        updated = await self.repository.update_label(label, update_data)
-        return LabelResponse.model_validate(updated)
-
-    async def delete_label(
-        self,
-        access: ProjectAccessContext,
-        label_id: int,
-    ) -> None:
-        label = await self.repository.get_label_in_project(
-            access.project.id,
-            label_id,
-        )
-        if not label:
-            raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
-        await self.repository.delete_label(label)
 
 
 def get_workspace_service(

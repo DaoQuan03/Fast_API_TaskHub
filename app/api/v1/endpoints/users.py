@@ -1,6 +1,11 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
+from app.api.v1.responses import (
+    ACCESS_RESPONSES,
+    AUTH_RESPONSES,
+    VALIDATION_RESPONSES,
+)
 from app.dependencies import AdminUserDep, CurrentUserDep
 from app.schemas.auth import UserMeUpdate, UserResponse, UserUpdate
 from app.services.auth import AuthService, get_auth_service
@@ -8,15 +13,6 @@ from app.services.auth import AuthService, get_auth_service
 router = APIRouter()
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
-
-AUTH_RESPONSES = {
-    status.HTTP_401_UNAUTHORIZED: {"description": "Unauthorized"},
-}
-ADMIN_RESPONSES = {
-    **AUTH_RESPONSES,
-    status.HTTP_403_FORBIDDEN: {"description": "Forbidden"},
-    status.HTTP_404_NOT_FOUND: {"description": "User not found"},
-}
 
 
 @router.get(
@@ -39,7 +35,7 @@ async def get_me(current_user: CurrentUserDep) -> UserResponse:
     responses={
         status.HTTP_200_OK: {"description": "Profile updated successfully"},
         **AUTH_RESPONSES,
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Validation error"},
+        **VALIDATION_RESPONSES,
     },
 )
 async def update_me(
@@ -57,8 +53,8 @@ async def update_me(
     responses={
         status.HTTP_200_OK: {"description": "User updated successfully"},
         status.HTTP_400_BAD_REQUEST: {"description": "Cannot demote or lock self/last admin"},
-        **ADMIN_RESPONSES,
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Validation error"},
+        **ACCESS_RESPONSES,
+        **VALIDATION_RESPONSES,
     },
 )
 async def update_user(
@@ -77,7 +73,7 @@ async def update_user(
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "User deleted successfully"},
         status.HTTP_400_BAD_REQUEST: {"description": "Cannot delete self or last admin"},
-        **ADMIN_RESPONSES,
+        **ACCESS_RESPONSES,
     },
 )
 async def delete_user(

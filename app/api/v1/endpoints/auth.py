@@ -1,6 +1,7 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
+from app.api.v1.responses import AUTH_RESPONSES, VALIDATION_RESPONSES
 from app.dependencies import CurrentUserDep
 from app.schemas.auth import (
     ChangePasswordRequest,
@@ -16,13 +17,6 @@ router = APIRouter()
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
-UNAUTHORIZED_RESPONSE = {
-    status.HTTP_401_UNAUTHORIZED: {"description": "Unauthorized"},
-}
-VALIDATION_RESPONSE = {
-    status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Validation error"},
-}
-
 
 @router.post(
     "/register",
@@ -32,7 +26,7 @@ VALIDATION_RESPONSE = {
     responses={
         status.HTTP_201_CREATED: {"description": "User registered successfully"},
         status.HTTP_409_CONFLICT: {"description": "Email already exists"},
-        **VALIDATION_RESPONSE,
+        **VALIDATION_RESPONSES,
     },
 )
 async def register(
@@ -48,8 +42,8 @@ async def register(
     summary="Authenticate user and issue access & refresh tokens",
     responses={
         status.HTTP_200_OK: {"description": "Authenticated successfully"},
-        **UNAUTHORIZED_RESPONSE,
-        **VALIDATION_RESPONSE,
+        **AUTH_RESPONSES,
+        **VALIDATION_RESPONSES,
     },
 )
 async def login(
@@ -65,8 +59,8 @@ async def login(
     summary="Rotate refresh token and issue new token pair",
     responses={
         status.HTTP_200_OK: {"description": "Tokens refreshed successfully"},
-        **UNAUTHORIZED_RESPONSE,
-        **VALIDATION_RESPONSE,
+        **AUTH_RESPONSES,
+        **VALIDATION_RESPONSES,
     },
 )
 async def refresh_tokens(
@@ -82,8 +76,8 @@ async def refresh_tokens(
     summary="Revoke refresh token and log out",
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "Logged out successfully"},
-        **UNAUTHORIZED_RESPONSE,
-        **VALIDATION_RESPONSE,
+        **AUTH_RESPONSES,
+        **VALIDATION_RESPONSES,
     },
 )
 async def logout(
@@ -100,8 +94,8 @@ async def logout(
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "Password changed successfully"},
         status.HTTP_400_BAD_REQUEST: {"description": "Incorrect current password"},
-        **UNAUTHORIZED_RESPONSE,
-        **VALIDATION_RESPONSE,
+        **AUTH_RESPONSES,
+        **VALIDATION_RESPONSES,
     },
 )
 async def change_password(
