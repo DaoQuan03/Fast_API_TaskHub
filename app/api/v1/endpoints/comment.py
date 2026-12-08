@@ -1,6 +1,7 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
+from app.api.v1.responses import ACCESS_RESPONSES, WRITE_RESPONSES
 from app.dependencies import (
     CommentModifyDep,
     CommentReadDep,
@@ -20,20 +21,6 @@ task_comments_router = APIRouter()
 comments_router = APIRouter()
 
 CommentServiceDep = Annotated[CommentService, Depends(get_comment_service)]
-
-AUTH_RESPONSES = {
-    status.HTTP_401_UNAUTHORIZED: {"description": "Unauthorized"},
-}
-ACCESS_RESPONSES = {
-    **AUTH_RESPONSES,
-    status.HTTP_403_FORBIDDEN: {"description": "Forbidden"},
-    status.HTTP_404_NOT_FOUND: {"description": "Resource not found"},
-}
-WRITE_RESPONSES = {
-    **ACCESS_RESPONSES,
-    status.HTTP_409_CONFLICT: {"description": "Project is archived"},
-    status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Validation error"},
-}
 
 
 @task_comments_router.post(

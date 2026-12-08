@@ -2,6 +2,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import PositiveInt
 
+from app.api.v1.responses import (
+    ACCESS_RESPONSES,
+    AUTH_RESPONSES,
+    FORBIDDEN_RESPONSE,
+    WRITE_RESPONSES,
+)
 from app.dependencies import (
     CurrentUserDep,
     PaginationDep,
@@ -22,23 +28,6 @@ router = APIRouter()
 
 TaskServiceDep = Annotated[TaskService, Depends(get_task_service)]
 
-AUTH_RESPONSES = {
-    status.HTTP_401_UNAUTHORIZED: {"description": "Unauthorized"},
-}
-NOT_FOUND_RESPONSE = {
-    status.HTTP_404_NOT_FOUND: {"description": "Resource not found"},
-}
-FORBIDDEN_RESPONSE = {
-    status.HTTP_403_FORBIDDEN: {"description": "Forbidden"},
-}
-TASK_WRITE_RESPONSES = {
-    **AUTH_RESPONSES,
-    **FORBIDDEN_RESPONSE,
-    **NOT_FOUND_RESPONSE,
-    status.HTTP_409_CONFLICT: {"description": "Project is archived or conflict"},
-    status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Validation error"},
-}
-
 
 @router.post(
     "",
@@ -47,7 +36,7 @@ TASK_WRITE_RESPONSES = {
     summary="Create a new task",
     responses={
         status.HTTP_201_CREATED: {"description": "Task created successfully"},
-        **TASK_WRITE_RESPONSES,
+        **WRITE_RESPONSES,
     },
 )
 async def create_task(
@@ -108,9 +97,7 @@ async def list_tasks(
     summary="Get a task by ID",
     responses={
         status.HTTP_200_OK: {"description": "Task retrieved successfully"},
-        **AUTH_RESPONSES,
-        **FORBIDDEN_RESPONSE,
-        **NOT_FOUND_RESPONSE,
+        **ACCESS_RESPONSES,
     },
 )
 async def get_task(
@@ -126,7 +113,7 @@ async def get_task(
     summary="Update a task by ID",
     responses={
         status.HTTP_200_OK: {"description": "Task updated successfully"},
-        **TASK_WRITE_RESPONSES,
+        **WRITE_RESPONSES,
     },
 )
 async def update_task(
@@ -143,7 +130,7 @@ async def update_task(
     summary="Delete a task by ID",
     responses={
         status.HTTP_204_NO_CONTENT: {"description": "Task deleted successfully"},
-        **TASK_WRITE_RESPONSES,
+        **WRITE_RESPONSES,
     },
 )
 async def delete_task(

@@ -1,6 +1,7 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
+from app.api.v1.responses import ACCESS_RESPONSES, WRITE_RESPONSES
 from app.dependencies import (
     LabelIdPath,
     PaginationDep,
@@ -22,20 +23,6 @@ project_labels_router = APIRouter()
 task_labels_router = APIRouter()
 
 LabelServiceDep = Annotated[LabelService, Depends(get_label_service)]
-
-AUTH_RESPONSES = {
-    status.HTTP_401_UNAUTHORIZED: {"description": "Unauthorized"},
-}
-ACCESS_RESPONSES = {
-    **AUTH_RESPONSES,
-    status.HTTP_403_FORBIDDEN: {"description": "Forbidden"},
-    status.HTTP_404_NOT_FOUND: {"description": "Resource not found"},
-}
-WRITE_RESPONSES = {
-    **ACCESS_RESPONSES,
-    status.HTTP_409_CONFLICT: {"description": "Conflict or archived project"},
-    status.HTTP_422_UNPROCESSABLE_ENTITY: {"description": "Validation error"},
-}
 
 
 @project_labels_router.post(

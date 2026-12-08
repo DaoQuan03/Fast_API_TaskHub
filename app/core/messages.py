@@ -24,7 +24,6 @@ PROJECT_IS_ARCHIVED = "Cannot modify an archived project or its resources"
 ASSIGNEE_NOT_FOUND = "Assignee user does not exist"
 ASSIGNEE_NOT_IN_WORKSPACE = "Assignee must be a member of the workspace"
 PERSONAL_TASK_ASSIGNEE_INVALID = "Personal task can only be assigned to yourself"
-LABEL_NOT_IN_PROJECT = "Label does not belong to the task's project"
 INCORRECT_CURRENT_PASSWORD = "Current password is incorrect"
 PASSWORD_TOO_LONG_BYTES = "Password cannot exceed {max_bytes} bytes"
 

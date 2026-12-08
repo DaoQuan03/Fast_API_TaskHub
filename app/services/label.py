@@ -1,12 +1,8 @@
 from typing import Annotated
 from fastapi import Depends
 
-from app.core.exceptions import NotFoundException, UnprocessableEntityException
-from app.core.messages import (
-    LABEL_NOT_FOUND,
-    LABEL_NOT_IN_PROJECT,
-    TASK_LABEL_NOT_FOUND,
-)
+from app.core.exceptions import NotFoundException
+from app.core.messages import LABEL_NOT_FOUND, TASK_LABEL_NOT_FOUND
 from app.dependencies import (
     PaginationParams,
     ProjectAccessContext,
@@ -113,12 +109,15 @@ class LabelService:
         access: TaskAccessContext,
         label_id: int,
     ) -> TaskResponse:
-        label = await self.repository.get(label_id)
-        if not label:
+        if access.task.project_id is None:
             raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
 
-        if access.task.project_id is None or label.project_id != access.task.project_id:
-            raise UnprocessableEntityException(LABEL_NOT_IN_PROJECT)
+        label = await self.repository.get_label_in_project(
+            access.task.project_id,
+            label_id,
+        )
+        if not label:
+            raise NotFoundException(LABEL_NOT_FOUND.format(label_id=label_id))
 
         updated_task = await self.repository.attach_label(access.task.id, label_id)
         return TaskResponse.model_validate(updated_task)
