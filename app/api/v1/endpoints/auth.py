@@ -1,5 +1,5 @@
 from typing import Annotated
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from app.api.v1.responses import AUTH_RESPONSES, VALIDATION_RESPONSES
 from app.dependencies import CurrentUserDep
@@ -12,6 +12,7 @@ from app.schemas.auth import (
     UserResponse,
 )
 from app.services.auth import AuthService, get_auth_service
+from app.services.background import send_welcome_email
 
 router = APIRouter()
 
@@ -31,9 +32,12 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 )
 async def register(
     data: RegisterRequest,
+    background_tasks: BackgroundTasks,
     service: AuthServiceDep,
 ) -> UserResponse:
-    return await service.register(data)
+    user = await service.register(data)
+    background_tasks.add_task(send_welcome_email, str(user.email), user.full_name)
+    return user
 
 
 @router.post(

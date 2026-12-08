@@ -12,6 +12,7 @@ from app import models
 from app.core.cache import cache
 from app.core.database import Base, enable_sqlite_foreign_keys, get_db
 from app.main import app
+from app.services.background import clear_notification_logs
 
 _ = models
 
@@ -48,6 +49,7 @@ app.dependency_overrides[get_db] = override_get_db
 @pytest.fixture(autouse=True)
 def setup_test_db():
     cache.clear()
+    clear_notification_logs()
 
     async def _reset() -> None:
         async with test_engine.begin() as conn:
@@ -57,6 +59,7 @@ def setup_test_db():
     asyncio.run(_reset())
     yield
     cache.clear()
+    clear_notification_logs()
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Annotated
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from pydantic import PositiveInt
 
 from app.api.v1.responses import (
@@ -24,6 +24,7 @@ from app.schemas.task import (
     TaskResponse,
     TaskUpdate,
 )
+from app.services.background import notify_task_assigned
 from app.services.task import TaskService, get_task_service
 
 router = APIRouter()
@@ -43,10 +44,19 @@ TaskServiceDep = Annotated[TaskService, Depends(get_task_service)]
 )
 async def create_task(
     data: TaskCreate,
+    background_tasks: BackgroundTasks,
     service: TaskServiceDep,
     current_user: CurrentUserDep,
 ) -> TaskResponse:
-    return await service.create_task(data, current_user=current_user)
+    task = await service.create_task(data, current_user=current_user)
+    if task.assignee_id is not None:
+        background_tasks.add_task(
+            notify_task_assigned,
+            task.id,
+            task.title,
+            task.assignee_id,
+        )
+    return task
 
 
 @router.get(
@@ -150,10 +160,20 @@ async def get_task(
 )
 async def update_task(
     data: TaskUpdate,
+    background_tasks: BackgroundTasks,
     access: TaskWriteActiveDep,
     service: TaskServiceDep,
 ) -> TaskResponse:
-    return await service.update_task(access, data)
+    old_assignee_id = access.task.assignee_id
+    updated = await service.update_task(access, data)
+    if updated.assignee_id is not None and updated.assignee_id != old_assignee_id:
+        background_tasks.add_task(
+            notify_task_assigned,
+            updated.id,
+            updated.title,
+            updated.assignee_id,
+        )
+    return updated
 
 
 @router.delete(
