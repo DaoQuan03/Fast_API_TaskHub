@@ -6,8 +6,8 @@ from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
 from app.dependencies import PaginationParams
-from app.models.enums import UserRole
-from app.models.label import TaskLabel
+from app.models.enums import SortOrder, TaskSortBy, UserRole
+from app.models.label import Label, TaskLabel
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
@@ -53,6 +53,14 @@ class TaskRepository(BaseRepository[Task]):
         filters: TaskFilterParams,
     ) -> tuple[list[Task], int]:
         conditions: list[Any] = []
+        if filters.q:
+            pattern = f"%{filters.q}%"
+            conditions.append(
+                or_(
+                    Task.title.ilike(pattern),
+                    Task.description.ilike(pattern),
+                )
+            )
         if filters.project_id is not None:
             conditions.append(Task.project_id == filters.project_id)
         if filters.status:
@@ -61,6 +69,12 @@ class TaskRepository(BaseRepository[Task]):
             conditions.append(Task.priority.in_(filters.priority))
         if filters.assignee_id is not None:
             conditions.append(Task.assignee_id == filters.assignee_id)
+        if filters.label_id is not None:
+            conditions.append(Task.labels.any(Label.id == filters.label_id))
+        if filters.due_from is not None:
+            conditions.append(Task.due_date >= filters.due_from)
+        if filters.due_to is not None:
+            conditions.append(Task.due_date <= filters.due_to)
 
         if current_user.role != UserRole.ADMIN and filters.project_id is None:
             member_project_ids = (
@@ -88,14 +102,29 @@ class TaskRepository(BaseRepository[Task]):
             count_stmt = count_stmt.where(*conditions)
             list_stmt = list_stmt.where(*conditions)
 
+        sort_column = self._get_sort_column(filters.sort_by)
+        if filters.sort_order == SortOrder.DESC:
+            primary_order = sort_column.desc()
+        else:
+            primary_order = sort_column.asc()
+
         total = await self.session.scalar(count_stmt)
         list_stmt = (
-            list_stmt.order_by(Task.created_at.asc(), Task.id.asc())
+            list_stmt.order_by(primary_order, Task.id.asc())
             .offset(pagination.offset)
             .limit(pagination.limit)
         )
         result = await self.session.scalars(list_stmt)
         return list(result.all()), total or 0
+
+    def _get_sort_column(self, sort_by: TaskSortBy) -> Any:
+        if sort_by == TaskSortBy.DUE_DATE:
+            return Task.due_date
+        if sort_by == TaskSortBy.PRIORITY:
+            return Task.priority
+        if sort_by == TaskSortBy.TITLE:
+            return Task.title
+        return Task.created_at
 
     async def is_workspace_member(
         self,

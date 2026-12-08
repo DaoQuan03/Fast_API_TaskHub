@@ -1,6 +1,8 @@
 from typing import Annotated
 from fastapi import Depends
 
+from app.core.cache import cache, make_cache_key
+from app.core.config import settings
 from app.core.constants import WORKSPACE_READ_ROLES, WORKSPACE_WRITE_ROLES
 from app.core.exceptions import UnprocessableEntityException
 from app.core.messages import (
@@ -18,6 +20,7 @@ from app.models.project import Project
 from app.models.user import User
 from app.repositories.task import TaskRepository, get_task_repository
 from app.repositories.user import UserRepository, get_user_repository
+from app.schemas.base import calculate_total_pages
 from app.schemas.task import (
     TaskCreate,
     TaskFilterParams,
@@ -62,6 +65,7 @@ class TaskService:
         task_dict = data.model_dump()
         task_dict["created_by"] = current_user.id
         created = await self.repository.create(**task_dict)
+        cache.delete_prefix("tasks:")
         return TaskResponse.model_validate(created)
 
     async def list_tasks(
@@ -80,15 +84,41 @@ class TaskService:
                 require_active=False,
             )
 
+        cache_key = make_cache_key(
+            "tasks",
+            user_id=current_user.id,
+            role=current_user.role.value,
+            page=pagination.page,
+            limit=pagination.limit,
+            q=filters.q,
+            status=filters.status,
+            priority=filters.priority,
+            assignee_id=filters.assignee_id,
+            project_id=filters.project_id,
+            label_id=filters.label_id,
+            due_from=filters.due_from,
+            due_to=filters.due_to,
+            sort_by=filters.sort_by.value,
+            sort_order=filters.sort_order.value,
+        )
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return cached
+
         items, total = await self.repository.get_filtered_tasks(
             current_user=current_user,
             pagination=pagination,
             filters=filters,
         )
-        return TaskListResponse(
+        response = TaskListResponse(
             items=[TaskResponse.model_validate(item) for item in items],
             total=total,
+            page=pagination.page,
+            limit=pagination.limit,
+            total_pages=calculate_total_pages(total, pagination.limit),
         )
+        cache.set(cache_key, response, settings.CACHE_TTL_SECONDS)
+        return response
 
     async def get_task(self, access: TaskAccessContext) -> TaskResponse:
         return TaskResponse.model_validate(access.task)
@@ -131,6 +161,7 @@ class TaskService:
             await self.repository.clear_task_labels(access.task.id)
 
         updated = await self.repository.update(access.task, update_data)
+        cache.delete_prefix("tasks:")
         return TaskResponse.model_validate(updated)
 
     async def delete_task(
@@ -138,6 +169,7 @@ class TaskService:
         access: TaskAccessContext,
     ) -> None:
         await self.repository.delete(access.task)
+        cache.delete_prefix("tasks:")
 
     async def _validate_assignee(
         self,
